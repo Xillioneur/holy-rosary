@@ -243,7 +243,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
   </header>
 
   <main id="main">
-    <svg id="rsvg" viewBox="0 0 500 530" xmlns="http://www.w3.org/2000/svg" aria-label="Rosary beads">
+    <svg id="rsvg" viewBox="0 0 500 660" xmlns="http://www.w3.org/2000/svg" aria-label="Rosary beads">
       <defs id="svgdefs"></defs>
       <g id="chains"></g>
       <g id="beads"></g>
@@ -694,24 +694,28 @@ class Renderer {
     this.bPos = {};
 
     // ── LOOP: 55 beads clockwise, bead IDs 5–59
+    // Note: Bead 5 (1st OF) is moved to stem, so we skip i=0 in loop drawing
     const cx = 250, cy = 228, R = 157;
     const N  = 55;
-    const a0 = -Math.PI / 2; // start at 12 o'clock
+    const a0 = Math.PI / 2; // start at bottom (PI/2)
 
     // Angles for each of the 55 loop positions
     const ang = Array.from({length:N}, (_,i) => a0 + i * (2*Math.PI/N));
 
     // Draw loop chain links
-    for (let i = 0; i < N; i++) {
-      const j  = (i+1) % N;
+    // Link beads 6..59 (indices 1..54).
+    // Chain i connects ang[i] to ang[i+1].
+    // We go from i=1 to 53 (connecting 1-2, 2-3, ... 53-54)
+    for (let i = 1; i < N - 1; i++) {
+      const j = i + 1;
       this.chains.appendChild(this._link(
         cx + R*Math.cos(ang[i]), cy + R*Math.sin(ang[i]),
         cx + R*Math.cos(ang[j]), cy + R*Math.sin(ang[j])
       ));
     }
 
-    // Draw loop beads
-    for (let i = 0; i < N; i++) {
+    // Draw loop beads (Skip i=0 which is Bead 5)
+    for (let i = 1; i < N; i++) {
       const id   = 5 + i;
       const pos  = i % 11;   // 0=OF, 1–10=HM
       const type = pos === 0 ? 'of' : 'hm';
@@ -740,26 +744,37 @@ class Renderer {
       this.beads.appendChild(lbl);
     }
 
-    // ── CENTERPIECE: hangs below the loop bottom
-    const loopBotX = cx;
+    // ── CENTERPIECE: hangs below the loop bottom area
     const loopBotY = cy + R;
-    const cpX = cx, cpY = loopBotY + 30;
-    this.chains.appendChild(this._link(loopBotX, loopBotY, cpX, cpY - 14));
+    const cpX = cx, cpY = loopBotY + 30; // 385 + 30 = 415
+    const cpR = 15.5;
 
-    const cpEl = this._makeBead(cpX, cpY, 15.5, 'center', 61);
+    // Connect Loop ends to Centerpiece
+    // Bead 6 (i=1) and Bead 59 (i=54)
+    const b6 = this.bPos[6];
+    const b59 = this.bPos[59];
+    // Connect to top of centerpiece
+    const cpTop = cpY - cpR + 2; 
+    
+    if (b6)  this.chains.appendChild(this._link(b6.x, b6.y, cpX, cpTop));
+    if (b59) this.chains.appendChild(this._link(b59.x, b59.y, cpX, cpTop));
+
+    const cpEl = this._makeBead(cpX, cpY, cpR, 'center', 61);
     this.beads.appendChild(cpEl);
     this.bEl[61]  = cpEl;
-    this.bPos[61] = {x:cpX, y:cpY, r:15.5, type:'center'};
+    this.bPos[61] = {x:cpX, y:cpY, r:cpR, type:'center'};
 
-    // ── STEM: beads hang below centerpiece (top→bottom: bead 4, 3, 2, 1, 0)
-    //    Order from centerpiece downward: 4(HM3), 3(HM2), 2(HM1), 1(OF), 0(crucifix)
-    const stemOrder = [4, 3, 2, 1, 0];
-    const stemType  = ['hm','hm','hm','of','hm']; // bead 0 is just a small connector
-    const stemR     = [8.2, 8.2, 8.2, 10, 8.2];
-    const stemGap   = [26, 22, 22, 22, 24]; // gap from previous bead center
+    // ── STEM: beads hang below centerpiece
+    // Order from centerpiece downward:
+    // Bead 5 (1st OF), Bead 4(HM3), 3(HM2), 2(HM1), 1(OF), 0(crucifix)
+    const stemOrder = [5, 4, 3, 2, 1, 0];
+    const stemType  = ['of', 'hm', 'hm', 'hm', 'of', 'hm']; 
+    const stemR     = [11.5, 8.2, 8.2, 8.2, 10, 8.2];
+    // Gaps between centers: CP->5, 5->4, 4->3, 3->2, 2->1, 1->0
+    const stemGap   = [32, 26, 22, 22, 22, 24]; 
 
-    let prevY = cpY + 14;
-    for (let k = 0; k < 5; k++) {
+    let prevY = cpY + 14; // Start link from bottom of CP
+    for (let k = 0; k < stemOrder.length; k++) {
       const id  = stemOrder[k];
       const r   = stemR[k];
       const sy  = prevY + stemGap[k];
